@@ -21,6 +21,9 @@ namespace ParkingStructures
         public List<Vehicle> CompactSpaceVehicles { get; set; } = [];
 
 
+        // can only park cars and motorcycles
+        // park in a compact spot if weight < CompactVehicleWeightLimit,
+        // otherwise attempt to park in a full-size spot
         public override bool Park(Vehicle v)
         {
             if (v is Car || v is Motorcycle)

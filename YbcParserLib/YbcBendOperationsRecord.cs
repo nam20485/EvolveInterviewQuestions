@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Metadata;
 using System.Text;
 
 namespace YbcParserLib
 {
+    // one full YBC bend-operations record
     public class YbcBendOperationsRecord
     {
+        // example record text for quick parser checks
         public const string EXAMPLE_RECORD =
             "Y\tB\tC\tR\n" +
             "12.500\t0\t90\t3.5\n" +
@@ -18,16 +21,23 @@ namespace YbcParserLib
         private const string YBC_RECORD_HEADER = "Y\tB\tC\tR";
         private const char FIELD_SEPARATOR = '\t';
 
+        // tube diameter in inches
         public double Diameter { get; private set; }
+
+        // overall tube length in inches
         public double OverallLength { get; private set; }
+
+        // tube wall thickness in inches
         public double WallThickness { get; private set; }
 
+        // bend operations in file order
         public List<YbcBendOperation> BendOperations { get; private set; } = [];
 
         private YbcBendOperationsRecord()
         {
         }
 
+        // create a complete record from known values and bend operation specifications
         public YbcBendOperationsRecord(
             double diameter,
             double overallLength,
@@ -50,6 +60,7 @@ namespace YbcParserLib
             }
         }
 
+        // parse YBC record text from a UTF-8 stream
         public static YbcBendOperationsRecord Parse(Stream s)
         {
             if (s is null)
@@ -62,11 +73,13 @@ namespace YbcParserLib
             return ParseContent(content);
         }
 
+        // parse YBC record text from a string
         public static YbcBendOperationsRecord Parse(string s)
         {
             return ParseContent(s);
         }
 
+        // DRY: centralize the actual parsing code
         private static YbcBendOperationsRecord ParseContent(string s)
         {
             if (string.IsNullOrWhiteSpace(s))
@@ -115,6 +128,7 @@ namespace YbcParserLib
             return record;
         }
 
+        // write the record as YBC text
         public string Write()
         {
             var record = new StringBuilder();
@@ -138,27 +152,37 @@ namespace YbcParserLib
             return record.ToString();
         }
 
+        // write the record to a file
         public void Write(string filePath)
         {
             File.WriteAllText(filePath, Write());
         }
 
+        // one bend-operation row in the YBC record
         public class YbcBendOperation
         {
-            public double Length { get; private set; }
+            // straight length before the bend, in inches
+            public double StraightLength { get; private set; }
+
+            // pre-bend rotation, in degrees and normalized to [-180, 180]
             public double PreBendRotation { get; private set; }
 
+            // bend angle in degrees
             public double Angle { get; private set; }
+
+            // bend radius, in inches
             public double Radius { get; private set; }
 
-            public YbcBendOperation(double length, double preBendRotation, double angle, double radius)
+            // create one bend operation,  normalizing the pre-bend rotation
+            public YbcBendOperation(double straightLength, double preBendRotation, double angle, double radius)
             {
-                Length = length;
+                StraightLength = straightLength;
                 PreBendRotation = NormalizeRotation(preBendRotation);
                 Angle = angle;
                 Radius = radius;
             }
 
+            // read one bend-operation row
             public static YbcBendOperation Read(string s)
             {
                 var fields = s.Split(FIELD_SEPARATOR);
@@ -168,25 +192,27 @@ namespace YbcParserLib
                 }
 
                 // TODO: For production, centralize numeric parsing and reject NaN/Infinity explicitly.
-                var length = double.Parse(fields[0]);
+                var straightLength = double.Parse(fields[0]);
                 var preBendRotation = double.Parse(fields[1]);
                 var angle = double.Parse(fields[2]);
                 var radius = double.Parse(fields[3]);
-                return new YbcBendOperation(length, preBendRotation, angle, radius);
+                return new YbcBendOperation(straightLength, preBendRotation, angle, radius);
             }
 
             private static double NormalizeRotation(double v)
             {
-                // Rotation before bend degrees Floating-point. Must be normalized to the range [-180, 180].
+                // pre-bend rotation, in degrees, must be normalized to the range [-180, 180]
+                // -180 and 180 overlap, but the prompt specifies the exact interval [-180, 180]
                 v %= 360.0;
                 if (v > 180.0) v -= 360.0;
                 if (v < -180.0) v += 360.0;
                 return v;
             }
 
+            // write one bend-operation row
             public string Write()
             {
-                return $"{Length}{FIELD_SEPARATOR}{PreBendRotation}{FIELD_SEPARATOR}{Angle}{FIELD_SEPARATOR}{Radius}";
+                return $"{StraightLength}{FIELD_SEPARATOR}{PreBendRotation}{FIELD_SEPARATOR}{Angle}{FIELD_SEPARATOR}{Radius}";
             }
         }
     }
